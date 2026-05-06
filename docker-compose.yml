@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: logforge_postgres
+    environment:
+      POSTGRES_DB: logforge
+      POSTGRES_USER: logforge
+      POSTGRES_PASSWORD: logforge_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - logforge_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U logforge -d logforge"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: logforge_backend
+    environment:
+      DATABASE_URL: postgres://logforge:logforge_secret@postgres:5432/logforge?sslmode=disable
+      PORT: 8080
+      SEED_DB: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: logforge_frontend
+    environment:
+      VITE_API_BASE: http://localhost:8080
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  logforge_pgdata:
